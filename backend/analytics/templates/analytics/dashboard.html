@@ -204,6 +204,7 @@
         <button type="button" class="suggestion">Which module has the highest success rate in 2013J?</button>
         <button type="button" class="suggestion">Which students in module AAA, presentation 2013J, have the highest risk scores, and why?</button>
         <button type="button" class="suggestion">How does engagement change over time in module BBB, presentation 2014J?</button>
+        <button type="button" class="suggestion">Compare mean and median clicks by final outcome in module AAA, presentation 2013J.</button>
       </div>
       <div class="chat-messages" id="chatMessages"></div>
       <div class="chat-saisie">
@@ -490,6 +491,8 @@
     const zoneMessages = document.getElementById("chatMessages");
     const champQuestion = document.getElementById("chatQuestion");
     const boutonSend = document.getElementById("chatSend");
+    // Keep a short conversation context in memory for this page session only.
+    const historiqueChat = [];
 
     function ajouterMessage(texte, type) {
       const div = document.createElement("div");
@@ -513,7 +516,10 @@
         const reponse = await fetch("/api/agent/ask/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: question }),
+          body: JSON.stringify({
+            question: question,
+            history: historiqueChat.slice(-8)
+          }),
           signal: AbortSignal.timeout(240000)
         });
         if (!reponse.ok) throw new Error("Assistant request failed (HTTP " + reponse.status + ").");
@@ -523,6 +529,11 @@
           ajouterMessage(data.erreur, "erreur");
         } else {
           ajouterMessage(data.reponse, "assistant");
+          historiqueChat.push(
+            { role: "user", content: question },
+            { role: "assistant", content: data.reponse }
+          );
+          if (historiqueChat.length > 8) historiqueChat.splice(0, historiqueChat.length - 8);
         }
       } catch (e) {
         attente.remove();
