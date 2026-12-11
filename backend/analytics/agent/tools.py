@@ -4,7 +4,10 @@ Tool docstrings help the agent decide which tool to call.
 """
 import os
 
+from dotenv import load_dotenv
 import requests
+
+load_dotenv()
 
 API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api")
 DELAI_MAX_SECONDES = 120
