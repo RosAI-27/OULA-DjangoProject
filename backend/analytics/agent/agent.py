@@ -3,16 +3,18 @@
 import os
 
 from dotenv import load_dotenv
+
+load_dotenv()
+
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 
 from .tools import (
     get_engagement_par_semaine,
+    get_engagement_par_resultat,
     get_etudiants_a_risque,
     get_reussite_par_cours,
 )
-
-load_dotenv()
 
 CONSIGNES = """You are an analytics assistant for a teaching team. Answer questions in English about student success and engagement in the Open University Learning Analytics Dataset (OULAD).
 
@@ -22,10 +24,16 @@ Rules:
 - When discussing students flagged by the risk indicator, explain the reasons returned by the tool.
 - The risk score is a decision-support indicator, not a verdict. Remind users of this whenever discussing an individual student.
 - If a tool returns an error or no data, state that clearly.
+- Engagement by final outcome is based on full-course clicks and is retrospective; do not describe it as causal or as an early-warning measure.
 - Call as few tools as possible; one is usually enough. For risk-indicator queries, request no more than 10 students.
-- Answer concisely and use a clear structure."""
+- Answer concisely and use a clear structure.""";
 
-OUTILS = [get_reussite_par_cours, get_engagement_par_semaine, get_etudiants_a_risque]
+OUTILS = [
+    get_reussite_par_cours,
+    get_engagement_par_semaine,
+    get_engagement_par_resultat,
+    get_etudiants_a_risque,
+]
 
 
 def _liste_modeles():
@@ -68,13 +76,21 @@ def _agent_pour(modele):
     return _agents[modele]
 
 
-def poser_question(question: str) -> str:
-    """Accept an English question and return a text answer. Try configured models in order."""
+def poser_question(question: str, historique=None) -> str:
+    """Answer a question using a short, validated conversation history and project tools."""
+    messages = []
+    for message in (historique or [])[-8:]:
+        role = message.get("role") if isinstance(message, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if role in ("user", "assistant") and isinstance(content, str) and content.strip():
+            messages.append({"role": role, "content": content[:1000]})
+    messages.append({"role": "user", "content": question[:1000]})
+
     derniere_erreur = None
     for modele in _liste_modeles():
         try:
             resultat = _agent_pour(modele).invoke(
-                {"messages": [{"role": "user", "content": question}]}
+                {"messages": messages}
             )
             return _extraire_texte(resultat["messages"][-1].content)
         except Exception as e:
