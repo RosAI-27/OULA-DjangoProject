@@ -342,7 +342,9 @@
         zone.textContent = "Retrospective check: " + morceaux.join(" — ") +
           ". Overall rate: " + data.ensemble.pct_echec_ou_abandon + " %.";
       } catch (e) {
-        zone.textContent = "";
+        if (version === requestVersions.validation) {
+          zone.textContent = "Retrospective validation could not be loaded. " + e.message;
+        }
       }
     }
 
@@ -360,6 +362,8 @@
       resume.innerHTML = "";
 
       if (!module || !session) {
+        requestVersions.validation += 1;
+        document.getElementById("validationRisque").textContent = "";
         info.textContent = "Select a module and a specific presentation (not “All presentations”) to display risk indicators.";
         return;
       }
