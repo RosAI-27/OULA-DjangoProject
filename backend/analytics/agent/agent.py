@@ -2,9 +2,8 @@
 """
 import os
 
-from dotenv import load_dotenv
-
-load_dotenv()
+from langchain.agents import create_agent
+from langchain.chat_models import init_chat_model
 
 from .tools import (
     get_engagement_par_semaine,
@@ -12,9 +11,6 @@ from .tools import (
     get_etudiants_a_risque,
     get_reussite_par_cours,
 )
-
-from langchain.agents import create_agent
-from langchain.chat_models import init_chat_model
 
 CONSIGNES = """You are an analytics assistant for a teaching team. Answer questions in English about student success and engagement in the Open University Learning Analytics Dataset (OULAD).
 
