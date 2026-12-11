@@ -39,12 +39,58 @@
     .chat-saisie button:disabled { background: #8a97b0; cursor: wait; }
     .suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .suggestions button { background: #eef2f8; color: #1c3a6b; border: 1px solid #ccd3df; border-radius: 14px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+  
+    :root { --navy:#142b4a; --blue:#244d78; --page:#f3f6fa; --ink:#172536; --muted:#64748b; --line:#e2e8f0; }
+    html { scroll-behavior:smooth; scroll-padding-top:86px; }
+    body { font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--page); color:var(--ink); }
+    header { position:sticky; top:0; z-index:20; background:var(--navy); padding:14px clamp(16px,3vw,36px); box-shadow:0 2px 10px rgba(15,23,42,.12); }
+    header h1 { font-size:19px; letter-spacing:-.02em; }
+    .top-nav { display:flex; gap:8px; align-items:center; max-width:1440px; margin:10px auto 0; overflow-x:auto; }
+    .top-nav a { color:#dbe7f5; text-decoration:none; white-space:nowrap; font-size:13px; padding:7px 11px; border-radius:6px; }
+    .top-nav a:hover,.top-nav a:focus { background:rgba(255,255,255,.13); color:white; outline-offset:2px; }
+    main { max-width:1440px; padding:24px clamp(16px,3vw,36px) 64px; }
+    .section-heading { margin:28px 0 14px; }
+    .section-heading h2 { font-size:20px; margin:0 0 5px; color:var(--navy); }
+    .section-heading p { margin:0; color:var(--muted); font-size:13px; }
+    .carte,.kpi { border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 8px rgba(15,23,42,.035); }
+    .carte { padding:20px; }
+    .kpi { padding:18px; }
+    .kpi .valeur { color:var(--navy); }
+    .filtres { flex-wrap:wrap; }
+    .filtres label { color:var(--muted); font-size:13px; font-weight:600; }
+    select { margin-left:5px; border:1px solid #cbd5e1; border-radius:6px; background:white; padding:8px 10px; color:var(--ink); }
+    .chat-launcher { position:fixed; right:24px; bottom:24px; z-index:40; border:0; border-radius:999px; padding:14px 19px; background:var(--navy); color:white; font-weight:650; box-shadow:0 8px 24px rgba(15,23,42,.24); cursor:pointer; }
+    #chatPanel { display:none; position:fixed; z-index:39; right:24px; bottom:88px; width:min(440px,calc(100vw - 32px)); max-height:min(680px,calc(100vh - 120px)); overflow:auto; margin:0; box-shadow:0 18px 55px rgba(15,23,42,.24); border:1px solid #cbd5e1; }
+    #chatPanel.is-open { display:block; }
+    .chat-panel-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .chat-close { border:0; background:transparent; color:var(--muted); font-size:22px; cursor:pointer; }
+    .chat-messages { height:min(42vh,380px); }
+    @media (max-width:700px) {
+      .kpis { grid-template-columns:1fr; }
+      .top-nav { margin-left:-4px; margin-right:-4px; }
+      #chatPanel { inset:12px; width:auto; max-height:none; bottom:12px; }
+      .chat-messages { height:48vh; }
+      .chat-launcher { right:16px; bottom:16px; }
+    }
+
   </style>
 </head>
 <body>
-  <header><h1>Student Success and Engagement Analytics (OULAD)</h1></header>
+  <header>
+    <h1>OULAD | Student Success &amp; Engagement Analytics</h1>
+    <nav class="top-nav" aria-label="Dashboard sections">
+      <a href="#overview">Overview</a>
+      <a href="#course-performance">Course performance</a>
+      <a href="#engagement">Engagement</a>
+      <a href="#risk-monitoring">Risk monitoring</a>
+      <a href="#interpretation">Interpretation</a>
+    </nav>
+  </header>
+  <button class="chat-launcher" id="chatLauncher" type="button" aria-controls="chatPanel" aria-expanded="false">Ask the analytics assistant</button>
 
   <main>
+    <section id="overview" aria-labelledby="overviewTitle">
+    <div class="section-heading"><h2 id="overviewTitle">Overview</h2><p>Key indicators across the selected presentation.</p></div>
     <div class="filtres">
       <label>Module:
         <select id="filtreModule"></select>
@@ -66,11 +112,17 @@
       <div class="kpi"><div class="valeur" id="kpiAbandon">-</div><div class="label">Withdrawal rate (all modules)</div></div>
     </div>
 
+    </section>
+    <section id="course-performance" aria-labelledby="courseTitle">
+    <div class="section-heading"><h2 id="courseTitle">Course performance</h2><p>Compare success and withdrawal patterns across modules.</p></div>
     <div class="carte">
       <h2>Success and withdrawal rates by module</h2>
       <canvas id="graphReussite" height="110"></canvas>
     </div>
 
+    </section>
+    <section id="engagement" aria-labelledby="engagementTitle">
+    <div class="section-heading"><h2 id="engagementTitle">Engagement analysis</h2><p>Explore activity over time and how it varies across final outcomes.</p></div>
     <div class="carte">
       <h2>Weekly clicks (selected module)</h2>
       <p class="info" id="infoEngagement"></p>
@@ -84,7 +136,10 @@
       </p>
       <canvas id="graphEngagementOutcome" height="110"></canvas>
     </div>
-        <div class="carte">
+    </section>
+    <section id="risk-monitoring" aria-labelledby="riskTitle">
+    <div class="section-heading"><h2 id="riskTitle">Student risk monitoring</h2><p>Review the existing decision-support indicator at a selected cutoff day.</p></div>
+    <div class="carte">
       <h2>Students flagged by the risk indicator</h2>
       <div class="avertissement">
         The risk score is a <strong>decision-support indicator</strong>, not a verdict about a student. It uses activity and assessment scores recorded up to the selected cutoff day.
@@ -127,8 +182,21 @@
         </table>
       </div>
     </div>
-        <div class="carte">
-      <h2>Analytics assistant</h2>
+    </section>
+    <section id="interpretation" aria-labelledby="interpretationTitle">
+      <div class="section-heading"><h2 id="interpretationTitle">Interpretation &amp; limitations</h2><p>Read the indicators in context; these analyses are descriptive and support, rather than replace, human judgement.</p></div>
+      <div class="carte">
+        <h2>How to interpret this dashboard</h2>
+        <ul>
+          <li><strong>Success rate:</strong> Distinction and Pass enrollments divided by all enrollments, including Withdrawn outcomes.</li>
+          <li><strong>Engagement:</strong> Platform clicks describe recorded activity; they are not a direct measure of learning or motivation.</li>
+          <li><strong>Risk indicator:</strong> A manually defined heuristic for decision support, not a probability, diagnosis or verdict.</li>
+          <li><strong>Retrospective outcomes:</strong> Final outcomes are shown for evaluation after the course, not as information available at the selected cutoff day.</li>
+        </ul>
+      </div>
+    </section>
+    <div class="carte" id="chatPanel" role="dialog" aria-label="Analytics assistant" aria-modal="false">
+      <div class="chat-panel-heading"><h2>Analytics assistant</h2><button type="button" class="chat-close" id="chatClose" aria-label="Close assistant">&times;</button></div>
       <p class="info">Ask a question in English about the data. The assistant queries the project API and grounds its answers in the returned results.</p>
       <div class="suggestions">
         <button type="button" class="suggestion">Which module has the highest success rate in 2013J?</button>
@@ -327,7 +395,7 @@
       if (data.erreur) return;
 
       if (graphCorrelation) graphCorrelation.destroy();
-      graphCorrelation = new Chart(document.getElementById("graphCorrelation"), {
+      graphCorrelation = new Chart(document.getElementById("graphEngagementOutcome"), {
         type: "bar",
         data: {
           labels: data.map(function (d) { return libellesResultat[d.resultat] + " (" + d.inscrits + " enrollments)"; }),
@@ -358,6 +426,18 @@
 
     toutCharger();
     
+    // ---- Floating conversational assistant ----
+    const chatPanel = document.getElementById("chatPanel");
+    const chatLauncher = document.getElementById("chatLauncher");
+    const chatClose = document.getElementById("chatClose");
+    function setChatOpen(open) {
+      chatPanel.classList.toggle("is-open", open);
+      chatLauncher.setAttribute("aria-expanded", String(open));
+      if (open) champQuestion.focus();
+    }
+    chatLauncher.addEventListener("click", function () { setChatOpen(!chatPanel.classList.contains("is-open")); });
+    chatClose.addEventListener("click", function () { setChatOpen(false); });
+
     // ---- Conversational assistant ----
     const zoneMessages = document.getElementById("chatMessages");
     const champQuestion = document.getElementById("chatQuestion");
