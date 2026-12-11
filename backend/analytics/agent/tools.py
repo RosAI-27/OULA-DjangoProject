@@ -17,7 +17,11 @@ def _appeler_api(chemin, params):
         reponse = requests.get(
             f"{API_BASE_URL}/{chemin}", params=params, timeout=DELAI_MAX_SECONDES
         )
+        reponse.raise_for_status()
         return reponse.json()
+    except requests.exceptions.HTTPError as e:
+        status = e.response.status_code if e.response is not None else "unknown"
+        return {"erreur": f"The API returned an HTTP {status} error."}
     except requests.exceptions.ConnectionError:
         return {"erreur": "Could not reach the API. Is the Django server running?"}
     except requests.exceptions.Timeout:
@@ -37,6 +41,18 @@ def get_engagement_par_semaine(code_module: str, code_presentation: str = "") ->
     """Returns weekly platform engagement for a module: total clicks, number of active enrollments, and clicks per active enrollment. Required parameter: code_module (for example, AAA). Optional parameter: code_presentation (2013B, 2013J, 2014B, or 2014J)."""
     return _appeler_api(
         "stats/engagement-par-semaine/",
+        {"code_module": code_module, "code_presentation": code_presentation},
+    )
+
+
+def get_engagement_par_resultat(code_module: str, code_presentation: str = "") -> list | dict:
+    """Returns mean and median full-course clicks grouped by final outcome for a module.
+    Required parameter: code_module (for example, AAA). Optional parameter:
+    code_presentation (2013B, 2013J, 2014B, or 2014J). This is descriptive,
+    retrospective full-course engagement, not a causal or early-warning measure.
+    """
+    return _appeler_api(
+        "stats/engagement-par-resultat/",
         {"code_module": code_module, "code_presentation": code_presentation},
     )
 
