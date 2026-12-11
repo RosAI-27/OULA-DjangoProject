@@ -91,6 +91,7 @@
   <main>
     <section id="overview" aria-labelledby="overviewTitle">
     <div class="section-heading"><h2 id="overviewTitle">Overview</h2><p>Key indicators across the selected presentation.</p></div>
+    <p class="info" id="infoOverview" role="status" aria-live="polite"></p>
     <div class="filtres">
       <label>Module:
         <select id="filtreModule"></select>
@@ -125,8 +126,9 @@
     <div class="section-heading"><h2 id="engagementTitle">Engagement analysis</h2><p>Explore activity over time and how it varies across final outcomes.</p></div>
     <div class="carte">
       <h2>Weekly clicks (selected module)</h2>
-      <p class="info" id="infoEngagement"></p>
+      <p class="info" id="infoEngagement" role="status" aria-live="polite"></p>
       <canvas id="graphEngagement" height="110"></canvas>
+      <p class="info" id="infoEngagementOutcome" role="status" aria-live="polite"></p>
     </div>
         <div class="carte">
       <h2>Engagement and final outcome (selected module)</h2>
@@ -214,18 +216,43 @@
   <script>
     let graphReussite = null;
     let graphEngagement = null;
+    let graphCorrelation = null;
     let modulesCharges = false;
+    const requestVersions = { overview: 0, engagement: 0, outcome: 0, risk: 0, validation: 0 };
+
+    async function getJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error("Request failed (HTTP " + response.status + ").");
+      }
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("The server returned an unexpected response.");
+      }
+      return response.json();
+    }
+
+    async function chargerAvecGestionErreur(charger, targetId) {
+      const target = document.getElementById(targetId);
+      try {
+        await charger();
+      } catch (error) {
+        target.textContent = "Unable to load this section. " + error.message;
+      }
+    }
 
     const selModule = document.getElementById("filtreModule");
     const selSession = document.getElementById("filtreSession");
 
     async function chargerReussite() {
+      const version = ++requestVersions.overview;
       const session = selSession.value;
       let url = "/api/stats/reussite-par-cours/";
       if (session) url += "?code_presentation=" + session;
 
-      const reponse = await fetch(url);
-      const data = await reponse.json();
+      const data = await getJson(url);
+      if (version !== requestVersions.overview) return;
+      if (!Array.isArray(data)) throw new Error("Unexpected course performance data.");
 
       // Populate the module list once
       if (!modulesCharges && data.length > 0) {
@@ -265,6 +292,7 @@
     }
 
     async function chargerEngagement() {
+      const version = ++requestVersions.engagement;
       const module = selModule.value;
       if (!module) return;
       const session = selSession.value;
@@ -273,9 +301,15 @@
       if (session) url += "&code_presentation=" + session;
 
       document.getElementById("infoEngagement").textContent = "Loading...";
-      const reponse = await fetch(url);
-      const data = await reponse.json();
+      const data = await getJson(url);
+      if (version !== requestVersions.engagement) return;
+      if (!Array.isArray(data)) throw new Error("Unexpected weekly engagement data.");
       document.getElementById("infoEngagement").textContent = "";
+      if (data.length === 0) {
+        if (graphEngagement) { graphEngagement.destroy(); graphEngagement = null; }
+        document.getElementById("infoEngagement").textContent = "No engagement data is available for this selection.";
+        return;
+      }
 
       if (graphEngagement) graphEngagement.destroy();
       graphEngagement = new Chart(document.getElementById("graphEngagement"), {
@@ -292,13 +326,14 @@
 
         const libellesNiveau = { eleve: "High", moyen: "Medium", faible: "Low" };
         async function chargerValidation(module, session, jour) {
+      const version = ++requestVersions.validation;
       const zone = document.getElementById("validationRisque");
       zone.textContent = "";
       try {
-        const reponse = await fetch("/api/etudiants-a-risque/validation/?code_module=" + module +
+        const data = await getJson("/api/etudiants-a-risque/validation/?code_module=" + module +
                                     "&code_presentation=" + session + "&jour=" + jour);
-        const data = await reponse.json();
-        if (data.erreur) return;
+        if (version !== requestVersions.validation) return;
+        if (data.erreur) { zone.textContent = "Retrospective validation unavailable: " + data.erreur; return; }
         const morceaux = data.niveaux.map(function (n) {
           return n.etudiants === 0 ? null :
             libellesNiveau[n.niveau] + ": " + n.pct_echec_ou_abandon + " % ultimately failed or withdrew (" + n.etudiants + " enrollments)";
@@ -311,6 +346,7 @@
     }
 
     async function chargerRisque() {
+      const version = ++requestVersions.risk;
       const module = selModule.value;
       const session = selSession.value;
       const jour = document.getElementById("filtreJour").value;
@@ -333,8 +369,8 @@
                 "&code_presentation=" + session + "&jour=" + jour + "&limite=50";
       if (niveau) url += "&niveau=" + niveau;
 
-      const reponse = await fetch(url);
-      const data = await reponse.json();
+      const data = await getJson(url);
+      if (version !== requestVersions.risk) return;
 
       if (data.erreur) {
         info.textContent = data.erreur;
@@ -383,6 +419,7 @@
     };
 
     async function chargerCorrelation() {
+      const version = ++requestVersions.outcome;
       const module = selModule.value;
       if (!module) return;
       const session = selSession.value;
@@ -390,11 +427,16 @@
       let url = "/api/stats/engagement-par-resultat/?code_module=" + module;
       if (session) url += "&code_presentation=" + session;
 
-      const reponse = await fetch(url);
-      const data = await reponse.json();
-      if (data.erreur) return;
-
-      if (graphCorrelation) graphCorrelation.destroy();
+      document.getElementById("infoEngagementOutcome").textContent = "Loading...";
+      const data = await getJson(url);
+      if (version !== requestVersions.outcome) return;
+      if (!Array.isArray(data)) throw new Error("Unexpected engagement-by-outcome data.");
+      if (graphCorrelation) { graphCorrelation.destroy(); graphCorrelation = null; }
+      if (data.length === 0) {
+        document.getElementById("infoEngagementOutcome").textContent = "No engagement-by-outcome data is available for this selection.";
+        return;
+      }
+      document.getElementById("infoEngagementOutcome").textContent = "";
       graphCorrelation = new Chart(document.getElementById("graphEngagementOutcome"), {
         type: "bar",
         data: {
@@ -409,20 +451,26 @@
     }
 
     async function toutCharger() {
-      await chargerReussite();
-      await chargerEngagement();
-      await chargerCorrelation();
-      await chargerRisque();
+      await chargerAvecGestionErreur(chargerReussite, "infoOverview");
+      await Promise.all([
+        chargerAvecGestionErreur(chargerEngagement, "infoEngagement"),
+        chargerAvecGestionErreur(chargerCorrelation, "infoEngagementOutcome"),
+        chargerAvecGestionErreur(chargerRisque, "infoRisque")
+      ]);
     }
 
     selSession.addEventListener("change", toutCharger);
     selModule.addEventListener("change", function () {
-      chargerEngagement();
-      chargerCorrelation();
-      chargerRisque();
+      chargerAvecGestionErreur(chargerEngagement, "infoEngagement");
+      chargerAvecGestionErreur(chargerCorrelation, "infoEngagementOutcome");
+      chargerAvecGestionErreur(chargerRisque, "infoRisque");
     });
-    document.getElementById("filtreJour").addEventListener("change", chargerRisque);
-    document.getElementById("filtreNiveau").addEventListener("change", chargerRisque);
+    document.getElementById("filtreJour").addEventListener("change", function () {
+      chargerAvecGestionErreur(chargerRisque, "infoRisque");
+    });
+    document.getElementById("filtreNiveau").addEventListener("change", function () {
+      chargerAvecGestionErreur(chargerRisque, "infoRisque");
+    });
 
     toutCharger();
     
@@ -468,6 +516,7 @@
           body: JSON.stringify({ question: question }),
           signal: AbortSignal.timeout(240000)
         });
+        if (!reponse.ok) throw new Error("Assistant request failed (HTTP " + reponse.status + ").");
         const data = await reponse.json();
         attente.remove();
         if (data.erreur) {
@@ -477,7 +526,10 @@
         }
       } catch (e) {
         attente.remove();
-        ajouterMessage("The assistant took too long to respond. Please try again or check your connection.", "erreur");
+        const message = e.name === "TimeoutError" || e.name === "AbortError"
+          ? "The assistant took too long to respond. Please try again."
+          : "The assistant could not complete the request. " + e.message;
+        ajouterMessage(message, "erreur");
       }
       boutonSend.disabled = false;
       champQuestion.focus();
